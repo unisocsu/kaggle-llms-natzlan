@@ -45,25 +45,25 @@ function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":
 function markdown(source){
  const saved=[],hold=value=>{saved.push(value);return "\u0000"+(saved.length-1)+"\u0000";};
  let text=String(source||"");
- const codeBlock=new RegExp("\\x60\\x60\\x60([^\\n]*)\\n?([\\\\s\\\\S]*?)\\x60\\x60\\x60","g");
- text=text.replace(codeBlock,(m,lang,code)=>hold("<pre><code>"+escapeHtml(code.replace(/\\n$/,""))+"</code></pre>"));
+ const codeBlock=new RegExp("\\x60\\x60\\x60([^\\n]*)\\n?([\\s\\S]*?)\\x60\\x60\\x60","g");
+ text=text.replace(codeBlock,(m,lang,code)=>hold("<pre><code>"+escapeHtml(code.replace(/\n$/,""))+"</code></pre>"));
  const inlineCode=new RegExp("\\x60([^\\x60\\n]+)\\x60","g");
  text=text.replace(inlineCode,(m,code)=>hold("<code>"+escapeHtml(code)+"</code>"));
- text=escapeHtml(text).replace(/\\*\\*([^*\\n]+)\\*\\*/g,"<strong>$1</strong>");
- text=text.replace(/\\[([^\\]\\n]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
- const lines=text.split("\\n"),out=[];let para=[],list="";
+ text=escapeHtml(text).replace(/\*\*([^*\n]+)\*\*/g,"<strong>$1</strong>");
+ text=text.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+ const lines=text.split("\n"),out=[];let para=[],list="";
  const flushP=()=>{if(para.length){out.push("<p>"+para.join("<br>")+"</p>");para=[];}};
  const flushL=()=>{if(list){out.push("</"+list+">");list="";}};
  for(const line of lines){
   let m;
-  if((m=/^\\s*[-*]\\s+(.+)$/.exec(line))){flushP();if(list!=="ul"){flushL();out.push("<ul>");list="ul";}out.push("<li>"+m[1]+"</li>");}
-  else if((m=/^\\s*\\d+[.)]\\s+(.+)$/.exec(line))){flushP();if(list!=="ol"){flushL();out.push("<ol>");list="ol";}out.push("<li>"+m[1]+"</li>");}
-  else if((m=/^#{1,4}\\s+(.+)$/.exec(line))){flushP();flushL();out.push("<h3>"+m[1]+"</h3>");}
+  if((m=/^\s*[-*]\s+(.+)$/.exec(line))){flushP();if(list!=="ul"){flushL();out.push("<ul>");list="ul";}out.push("<li>"+m[1]+"</li>");}
+  else if((m=/^\s*\d+[.)]\s+(.+)$/.exec(line))){flushP();if(list!=="ol"){flushL();out.push("<ol>");list="ol";}out.push("<li>"+m[1]+"</li>");}
+  else if((m=/^#{1,4}\s+(.+)$/.exec(line))){flushP();flushL();out.push("<h3>"+m[1]+"</h3>");}
   else if(!line.trim()){flushP();flushL();}
   else{flushL();para.push(line);}
  }
  flushP();flushL();
- return out.join("").replace(/\\u0000(\\d+)\\u0000/g,(m,i)=>saved[Number(i)]);
+ return out.join("").replace(/\u0000(\d+)\u0000/g,(m,i)=>saved[Number(i)]);
 }
 async function api(path,options){
  const opts=options||{},response=await fetch("https://api.github.com/repos/"+config.repo+path,Object.assign({},opts,{headers:Object.assign({"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28"},opts.body?{"Content-Type":"application/json"}:{})}));
@@ -86,7 +86,7 @@ async function commentsFor(number){let result=[],page=1;while(true){const part=a
 async function loadConversation(){
  if(!current){setEmpty();return;}
  const values=await Promise.all([api("/issues/"+current),commentsFor(current)]),issue=values[0],comments=values[1],messages=[{role:"user",text:issue.body||issue.title,at:issue.created_at}];
- comments.forEach(comment=>{const body=comment.body||"",marker=/^<!-- ai-reply([^>]*)-->\\s*/.exec(body);if(marker)messages.push({role:"assistant",text:body.slice(marker[0].length),meta:marker[1].trim(),error:/\\berror\\b/i.test(marker[1]),at:comment.created_at});else messages.push({role:"user",text:body,at:comment.created_at});});
+ comments.forEach(comment=>{const body=comment.body||"",marker=/^<!-- ai-reply([^>]*)-->\s*/.exec(body);if(marker)messages.push({role:"assistant",text:body.slice(marker[0].length),meta:marker[1].trim(),error:/\berror\b/i.test(marker[1]),at:comment.created_at});else messages.push({role:"user",text:body,at:comment.created_at});});
  const last=messages[messages.length-1];waiting=issue.state==="open"&&last.role==="user";const signature=messages.length+"|"+(comments.length?comments[comments.length-1].id:0)+"|"+waiting;$("#title").textContent=issue.title;
  if(signature!==lastSignature){lastSignature=signature;const box=$("#messages");box.innerHTML="";messages.forEach(message=>{const bubble=document.createElement("div");bubble.className="bubble "+message.role+(message.error?" error":"");bubble.innerHTML=markdown(message.text);if(message.meta){const meta=document.createElement("small");meta.className="meta";meta.textContent=message.meta.replace(/^model=/,"");bubble.appendChild(meta);}box.appendChild(bubble);});if(waiting){const pending=document.createElement("div");pending.className="meta";pending.textContent="המודל מכין תשובה...";box.appendChild(pending);}box.scrollTop=box.scrollHeight;}
 }
@@ -94,7 +94,7 @@ async function openConversation(number){current=number;lastSignature="";try{awai
 function schedulePoll(){clearTimeout(poll);poll=setTimeout(async()=>{if(!document.hidden&&current&&!busy){try{await loadConversation();}catch(e){}}schedulePoll();},waiting?3500:15000);}
 async function sendMessage(event){
  if(event)event.preventDefault();const text=$("#message").value.trim();if(!text||busy)return;busy=true;$("#send").disabled=true;
- try{if(!current){const title=text.replace(/\\s+/g," ").slice(0,70)+(text.length>70?"…":"");const issue=await api("/issues",{method:"POST",body:JSON.stringify({title:title,body:text,labels:[config.label]})});current=issue.number;}else await api("/issues/"+current+"/comments",{method:"POST",body:JSON.stringify({body:text})});$("#message").value="";resizeInput();lastSignature="";await loadConversation();await refreshList();schedulePoll();}
+ try{if(!current){const title=text.replace(/\s+/g," ").slice(0,70)+(text.length>70?"…":"");const issue=await api("/issues",{method:"POST",body:JSON.stringify({title:title,body:text,labels:[config.label]})});current=issue.number;}else await api("/issues/"+current+"/comments",{method:"POST",body:JSON.stringify({body:text})});$("#message").value="";resizeInput();lastSignature="";await loadConversation();await refreshList();schedulePoll();}
  catch(e){showError(e);}finally{busy=false;$("#send").disabled=false;$("#message").focus();}
 }
 function resizeInput(){const input=$("#message");input.style.height="auto";input.style.height=Math.min(input.scrollHeight,180)+"px";}
