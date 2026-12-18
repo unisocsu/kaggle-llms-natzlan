@@ -21,17 +21,17 @@ jobs:
           pip install --upgrade kaggle
       - name: Create chat label
         env:
-          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh label create chat --color 1d76db --description "AI chat conversations" --force
       - name: Refresh Kaggle Model Proxy credentials
         env:
-          KAGGLE_USERNAME: \${{ secrets.KAGGLE_USERNAME }}
-          KAGGLE_KEY: \${{ secrets.KAGGLE_KEY }}
-          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: bash scripts/refresh_creds.sh
       - name: Test one model response
         env:
-          CHAT_MODEL: \${{ vars.CHAT_MODEL }}
+          CHAT_MODEL: ${{ vars.CHAT_MODEL }}
         run: |
           python scripts/model.py | tee model-test.txt
           {
