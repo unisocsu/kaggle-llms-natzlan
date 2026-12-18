@@ -8,7 +8,7 @@ permissions:
   contents: read
   issues: write
 concurrency:
-  group: ai-chat-\${{ github.event.issue.number }}
+  group: ai-chat-${{ github.event.issue.number }}
   cancel-in-progress: false
 jobs:
   reply:
@@ -39,13 +39,13 @@ jobs:
           pip install --upgrade kaggle
       - name: Refresh Kaggle Model Proxy credentials
         env:
-          KAGGLE_USERNAME: \${{ secrets.KAGGLE_USERNAME }}
-          KAGGLE_KEY: \${{ secrets.KAGGLE_KEY }}
-          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: bash scripts/refresh_creds.sh
       - name: Generate and post reply
         env:
-          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
-          ISSUE_NUMBER: \${{ github.event.issue.number }}
-          CHAT_MODEL: \${{ vars.CHAT_MODEL }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          CHAT_MODEL: ${{ vars.CHAT_MODEL }}
         run: python scripts/reply.py
