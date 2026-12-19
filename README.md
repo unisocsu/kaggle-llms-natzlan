@@ -18,7 +18,7 @@
 - `site/index.html` — אתר הצ'אט; כולל הגדרות לכתובת השרת, מפתח הגישה ובחירת מודל.
 - `.github/workflows/pages.yml` — פרסום האתר ב-GitHub Pages.
 - `.github/workflows/setup.yml` — יצירת תווית `chat` ב-GitHub.
-- `system_prompt.txt` — הנחיות המערכת שניתן לשלב בהמשך בבקשות.
+- `system_prompt.txt` — הנחיות המערכת; קובץ זה מועתק לאתר ונשלח למחברת בכל בקשה.
 
 ## התקנה והפעלה
 
