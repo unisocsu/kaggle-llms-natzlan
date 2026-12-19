@@ -1,4 +1,4 @@
-name: Initial setup and model test
+name: Initial setup for Kaggle Benchmarks API
 on:
   workflow_dispatch:
 permissions:
@@ -7,43 +7,17 @@ permissions:
 jobs:
   setup:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install --upgrade kaggle
       - name: Create chat label
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh label create chat --color 1d76db --description "AI chat conversations" --force
-      - name: Refresh Kaggle Model Proxy credentials
-        env:
-          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
-          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
-          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
-        run: bash scripts/refresh_creds.sh
-      - name: Test one model response
-        env:
-          CHAT_MODEL: ${{ vars.CHAT_MODEL }}
-        run: |
-          python scripts/model.py | tee model-test.txt
-          {
-            echo "### Kaggle Model Proxy test"
-            cat model-test.txt
-          } >> "$GITHUB_STEP_SUMMARY"
       - name: Setup summary
         run: |
           {
-            echo "### Initial setup completed"
-            echo "- The chat label is ready."
-            echo "- Kaggle Model Proxy authentication and a test call succeeded."
-            echo "- Next: run Deploy chat site from Actions."
-            echo "- Before the first Pages deployment, set Settings -> Pages -> Source to GitHub Actions."
+            echo "### GitHub chat storage is ready"
+            echo "- The AI model now runs from the Kaggle notebook in notebooks/kaggle_benchmarks_api.ipynb."
+            echo "- Open the notebook in Kaggle, enable Internet, and run all cells."
+            echo "- Copy the temporary API URL and API key into the chat site's Settings."
+            echo "- Keep the Kaggle notebook session running while using the chat."
           } >> "$GITHUB_STEP_SUMMARY"
