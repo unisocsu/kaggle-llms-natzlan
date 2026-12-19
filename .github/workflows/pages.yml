@@ -24,6 +24,7 @@ jobs:
         run: |
           mkdir -p site
           printf '{"repo":"%s","label":"chat"}\n' "$GITHUB_REPOSITORY" > site/config.json
+          cp system_prompt.txt site/system_prompt.txt
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
