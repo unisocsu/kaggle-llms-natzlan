@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "site/**"
+      - "system_prompt.txt"
 permissions:
   contents: read
   pages: write
