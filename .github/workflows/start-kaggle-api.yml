@@ -1,0 +1,79 @@
+name: Start Kaggle Benchmarks API
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  start-kaggle-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate Kaggle credentials
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+        run: |
+          if [ -z "$KAGGLE_USERNAME" ] || [ -z "$KAGGLE_KEY" ]; then
+            echo "::error::Add KAGGLE_USERNAME and KAGGLE_KEY under Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+
+      - name: Install Kaggle CLI
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install kaggle
+
+      - name: Prepare Kaggle notebook metadata
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+        run: |
+          mkdir -p kaggle-kernel
+          cp notebooks/kaggle_benchmarks_api.ipynb kaggle-kernel/kaggle_benchmarks_api.ipynb
+          python - <<'PY'
+          import json, os
+          username = os.environ["KAGGLE_USERNAME"]
+          metadata = {
+              "id": f"{username}/kaggle-benchmarks-api",
+              "title": "Kaggle Benchmarks API",
+              "code_file": "kaggle_benchmarks_api.ipynb",
+              "language": "python",
+              "kernel_type": "notebook",
+              "is_private": True,
+              "enable_gpu": False,
+              "enable_internet": True,
+              "dataset_sources": [],
+              "competition_sources": [],
+          }
+          with open("kaggle-kernel/kernel-metadata.json", "w") as f:
+              json.dump(metadata, f, indent=2)
+          PY
+
+      - name: Upload and start Kaggle notebook
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+        run: |
+          kaggle kernels push -p kaggle-kernel
+
+      - name: Show next steps
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+        run: |
+          NOTEBOOK_URL="https://www.kaggle.com/code/$KAGGLE_USERNAME/kaggle-benchmarks-api"
+          {
+            echo "## Kaggle Benchmarks API notebook submitted"
+            echo
+            echo "The Kaggle CLI uploaded the notebook and requested execution."
+            echo
+            echo "[Open the private Kaggle notebook]($NOTEBOOK_URL)"
+            echo
+            echo "1. Open the notebook and wait for the cells to finish startup."
+            echo "2. In the notebook output, copy the temporary Cloudflare API URL and API key."
+            echo "3. Paste them into the chat site's Settings."
+            echo "4. Keep the Kaggle session running. The final cell is a keep-alive loop."
+            echo
+            echo "The notebook is private and Internet access is enabled by its metadata."
+          } >> "$GITHUB_STEP_SUMMARY"
