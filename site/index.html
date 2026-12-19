@@ -31,16 +31,21 @@ dialog input{width:100%;padding:11px;border:1px solid var(--line);border-radius:
 <section id="messages"><div id="empty">כתוב הודעה כדי להתחיל שיחה חדשה.</div></section>
 <form id="composer"><textarea id="message" rows="1" placeholder="כתוב הודעה..."></textarea><button class="btn primary" id="send" type="submit">שלח</button></form></main>
 </div>
-<dialog id="login"><h3>חיבור לחשבון GitHub</h3>
-<p class="muted">הדבק Fine-grained Personal Access Token עם גישה למאגר הזה והרשאת <b>Issues: Read and write</b>. הטוקן נשמר בדפדפן המקומי בלבד, ולא נשלח ל-GitHub Pages או ל-Kaggle.</p>
+<dialog id="login"><h3>הגדרות חיבור</h3>
+<p class="muted">GitHub משמש לשמירת השיחות. מחברת Kaggle מספקת את מודלי ה־AI. פרטי החיבור נשמרים בדפדפן המקומי בלבד.</p>
+<label for="token">GitHub Fine-grained token (Issues: Read and write)</label><input id="token" type="password" autocomplete="off" placeholder="github_pat_...">
 <p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">יצירת טוקן ב-GitHub</a></p>
-<input id="token" type="password" autocomplete="off" placeholder="github_pat_..."><div id="loginError"></div>
-<p><button class="btn primary" id="saveToken" type="button">שמור והתחבר</button> <button class="btn" id="removeToken" type="button">מחק טוקן</button> <button class="btn" id="cancelLogin" type="button">ביטול</button></p></dialog>
+<label for="apiBase">כתובת שרת Kaggle מהמחברת</label><input id="apiBase" type="url" autocomplete="off" placeholder="https://....trycloudflare.com">
+<label for="apiKey">מפתח API שהמחברת הציגה</label><input id="apiKey" type="password" autocomplete="off" placeholder="מפתח זמני למחברת הנוכחית">
+<label for="modelSelect">מודל</label><select id="modelSelect" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)"><option value="">ברירת מחדל</option></select>
+<div id="loginError"></div>
+<p><button class="btn primary" id="saveToken" type="button">שמור והתחבר</button> <button class="btn" id="removeToken" type="button">מחק טוקן GitHub</button> <button class="btn" id="cancelLogin" type="button">ביטול</button></p></dialog>
 <script>
 (function(){
 "use strict";
 const $=s=>document.querySelector(s),STORE="kaggle-issues-chat-token";
-let config={repo:"",label:"chat"},token=localStorage.getItem(STORE)||"",current=null,waiting=false,busy=false,poll=null,lastSignature="";
+const API_URL_STORE="kaggle-llms-api-url",API_KEY_STORE="kaggle-llms-api-key",MODEL_STORE="kaggle-llms-model";
+let config={repo:"",label:"chat"},token=localStorage.getItem(STORE)||"",apiBase=localStorage.getItem(API_URL_STORE)||"",apiKey=localStorage.getItem(API_KEY_STORE)||"",selectedModel=localStorage.getItem(MODEL_STORE)||"",availableModels=[],current=null,waiting=false,busy=false,poll=null,lastSignature="";
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function markdown(source){
  const saved=[],hold=value=>{saved.push(value);return "\u0000"+(saved.length-1)+"\u0000";};
@@ -75,7 +80,9 @@ async function loadConfig(){
  if(!config.repo){const parts=location.pathname.split("/").filter(Boolean);if(location.hostname.endsWith("github.io")&&parts.length)config.repo=location.hostname.split(".")[0]+"/"+parts[0];}
  $("#sidefoot").textContent=config.repo||"GitHub Issues · Kaggle AI";
 }
-function showLogin(message){$("#loginError").textContent=message||"";$("#token").value="";$("#login").showModal();}
+function showLogin(message){$("#loginError").textContent=message||"";$("#token").value=token;$("#apiBase").value=apiBase;$("#apiKey").value=apiKey;$("#modelSelect").innerHTML='<option value="">ברירת מחדל</option>';$("#login").showModal();}
+async function loadModels(){if(!apiBase||!apiKey)throw new Error("יש להגדיר כתובת API ומפתח מהמחברת.");const response=await fetch(apiBase.replace(/\/$/,"")+"/v1/models",{headers:{Authorization:"Bearer "+apiKey}});if(!response.ok)throw new Error("טעינת המודלים נכשלה: HTTP "+response.status);const data=await response.json();availableModels=(data.data||[]).map(item=>item.id).filter(Boolean);if(!availableModels.length)throw new Error("השרת לא החזיר מודלים זמינים.");const select=$("#modelSelect");select.innerHTML='<option value="">ברירת מחדל</option>';availableModels.forEach(model=>{const option=document.createElement("option");option.value=model;option.textContent=model;select.appendChild(option);});if(selectedModel&&availableModels.includes(selectedModel))select.value=selectedModel;else selectedModel="";}
+async function generateReply(){const issue=await api("/issues/"+current),comments=await commentsFor(current),messages=[{role:"user",content:(issue.body||issue.title||"").trim()}];comments.forEach(comment=>{const body=(comment.body||"").trim();if(!body)return;const marker=/^<!-- ai-reply([^>]*)-->\s*/.exec(body);if(marker){if(!/\berror\b/i.test(marker[1]))messages.push({role:"assistant",content:body.slice(marker[0].length)});}else messages.push({role:"user",content:body});});const model=$("#modelSelect").value||selectedModel||availableModels[0];const response=await fetch(apiBase.replace(/\/$/,"")+"/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+apiKey},body:JSON.stringify({model,messages})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.detail||"שרת המודלים החזיר HTTP "+response.status);const answer=data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content;if(!answer)throw new Error("המודל החזיר תשובה ריקה.");await api("/issues/"+current+"/comments",{method:"POST",body:JSON.stringify({body:"<!-- ai-reply model="+(data.model||model)+" -->\n"+answer})});}
 function showError(error){const el=document.createElement("div");el.className="bubble assistant error";el.textContent="שגיאה: "+error.message;$("#messages").appendChild(el);$("#messages").scrollTop=$("#messages").scrollHeight;}
 function setEmpty(){current=null;waiting=false;lastSignature="";$("#title").textContent="שיחה חדשה";$("#messages").innerHTML='<div id="empty">כתוב הודעה כדי להתחיל שיחה חדשה.</div>';}
 async function refreshList(){
@@ -94,18 +101,18 @@ async function openConversation(number){current=number;lastSignature="";try{awai
 function schedulePoll(){clearTimeout(poll);poll=setTimeout(async()=>{if(!document.hidden&&current&&!busy){try{await loadConversation();}catch(e){}}schedulePoll();},waiting?3500:15000);}
 async function sendMessage(event){
  if(event)event.preventDefault();const text=$("#message").value.trim();if(!text||busy)return;busy=true;$("#send").disabled=true;
- try{if(!current){const title=text.replace(/\s+/g," ").slice(0,70)+(text.length>70?"…":"");const issue=await api("/issues",{method:"POST",body:JSON.stringify({title:title,body:text,labels:[config.label]})});current=issue.number;}else await api("/issues/"+current+"/comments",{method:"POST",body:JSON.stringify({body:text})});$("#message").value="";resizeInput();lastSignature="";await loadConversation();await refreshList();schedulePoll();}
+ try{if(!apiBase||!apiKey||!availableModels.length)await loadModels();if(!current){const title=text.replace(/\s+/g," ").slice(0,70)+(text.length>70?"…":"");const issue=await api("/issues",{method:"POST",body:JSON.stringify({title:title,body:text,labels:[config.label]})});current=issue.number;}else await api("/issues/"+current+"/comments",{method:"POST",body:JSON.stringify({body:text})});$("#message").value="";resizeInput();lastSignature="";try{await generateReply();}catch(modelError){await api("/issues/"+current+"/comments",{method:"POST",body:JSON.stringify({body:"<!-- ai-reply error -->\nלא הצלחתי לקבל תשובה מהמודל.\n\n"+modelError.message.slice(0,1000)})});}await loadConversation();await refreshList();schedulePoll();}
  catch(e){showError(e);}finally{busy=false;$("#send").disabled=false;$("#message").focus();}
 }
 function resizeInput(){const input=$("#message");input.style.height="auto";input.style.height=Math.min(input.scrollHeight,180)+"px";}
-async function start(){await loadConfig();if(!config.repo){showLogin("לא הצלחתי לזהות את המאגר מהכתובת.");return;}if(!token){showLogin();return;}try{await api("/issues?per_page=1");await refreshList();setEmpty();schedulePoll();}catch(e){showLogin("החיבור נכשל: "+e.message);}}
+async function start(){await loadConfig();if(!config.repo){showLogin("לא הצלחתי לזהות את המאגר מהכתובת.");return;}if(!token||!apiBase||!apiKey){showLogin("יש להגדיר טוקן GitHub וגם כתובת ומפתח API מהמחברת.");return;}try{await api("/issues?per_page=1");await loadModels();await refreshList();setEmpty();schedulePoll();}catch(e){showLogin("החיבור נכשל: "+e.message);}}
 $("#composer").addEventListener("submit",sendMessage);$("#message").addEventListener("input",resizeInput);
 $("#message").addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();sendMessage(event);}});
 $("#newChat").onclick=()=>{setEmpty();refreshList().catch(showError);$("#sidebar").classList.remove("open");$("#message").focus();};
 $("#menu").onclick=()=>$("#sidebar").classList.toggle("open");$("#settings").onclick=()=>showLogin();
 $("#cancelLogin").onclick=()=>$("#login").close();
-$("#removeToken").onclick=()=>{localStorage.removeItem(STORE);token="";$("#login").close();$("#conversations").innerHTML="";setEmpty();showLogin("הטוקן נמחק. אפשר להתחבר עם טוקן חדש.");};
-$("#saveToken").onclick=async()=>{const value=$("#token").value.trim();if(!value)return;token=value;try{await api("/issues?per_page=1");localStorage.setItem(STORE,token);$("#login").close();await refreshList();setEmpty();schedulePoll();}catch(e){token=localStorage.getItem(STORE)||"";$("#loginError").textContent="התחברות נכשלה: "+e.message;}};
+$("#removeToken").onclick=()=>{localStorage.removeItem(STORE);token="";$("#login").close();$("#conversations").innerHTML="";setEmpty();showLogin("טוקן GitHub נמחק. אפשר להזין טוקן חדש.");};
+$("#saveToken").onclick=async()=>{const value=$("#token").value.trim();if(value)token=value;apiBase=$("#apiBase").value.trim().replace(/\/$/,"");apiKey=$("#apiKey").value.trim();selectedModel=$("#modelSelect").value||selectedModel;try{if(!token)throw new Error("חסר טוקן GitHub.");await api("/issues?per_page=1");if(!apiBase||!apiKey)throw new Error("חסרים כתובת שרת Kaggle ומפתח API.");await loadModels();localStorage.setItem(STORE,token);localStorage.setItem(API_URL_STORE,apiBase);localStorage.setItem(API_KEY_STORE,apiKey);localStorage.setItem(MODEL_STORE,selectedModel);$("#login").close();await refreshList();setEmpty();schedulePoll();}catch(e){$("#loginError").textContent="התחברות נכשלה: "+e.message;}};
 $("#closeChat").onclick=async()=>{if(!current||!confirm("לסגור את השיחה?"))return;try{await api("/issues/"+current,{method:"PATCH",body:JSON.stringify({state:"closed"})});clearTimeout(poll);setEmpty();await refreshList();}catch(e){showError(e);}};
 start();
 })();
