@@ -35,7 +35,7 @@ Build and deployment → Source → GitHub Actions.
 
 ### 3. הפעלת שרת Kaggle דרך GitHub Actions
 
-1. במאגר GitHub פתח Settings → Secrets and variables → Actions והוסף שני Secrets: `KAGGLE_USERNAME` (שם המשתמש שלך ב-Kaggle) ו-`KAGGLE_KEY` (מפתח ה-API של Kaggle). אין להכניס אותם לקובץ או להדביק אותם בשיחה.
+1. במאגר GitHub פתח Settings → Secrets and variables → Actions והוסף Secret אחד בשם `KAGGLE_API_TOKEN` ובו ה-API Token החדש מ-[הגדרות API של Kaggle](https://www.kaggle.com/settings/api) (Generate New Token). אין להכניס אותו לקובץ או להדביק אותו בשיחה.
 2. פתח Actions → **Start Kaggle Benchmarks API** → Run workflow.
 3. ה-Workflow מתקין Kaggle CLI, יוצר metadata למחברת פרטית עם Internet פעיל, מעלה את `notebooks/kaggle_benchmarks_api.ipynb` ומבקש מ-Kaggle להריץ אותה.
 4. בסיכום ההרצה יופיע קישור למחברת ב-Kaggle. פתח אותה והמתן עד שיופיעו רשימת המודלים, כתובת HTTPS זמנית ומפתח API.
@@ -71,7 +71,7 @@ print(models)
 
 ## אבטחה ומגבלות
 
-- אין צורך ב-`KAGGLE_API_TOKEN`, ב-`KAGGLE_KEY` או במפתח של ספק מודלים חיצוני עבור זרימת הצ'אט החדשה.
+- `KAGGLE_API_TOKEN` נדרש רק ל-GitHub Actions כדי להעלות ולהפעיל את המחברת. הוא אינו נדרש בתוך המחברת עצמה או עבור בקשות הצ'אט לאחר שהשרת פועל.
 - מפתח השרת נוצר באקראי בכל הפעלה ואינו נשמר במאגר.
 - כתובת Cloudflare Quick Tunnel משתנה בכל הפעלה. יש לעדכן את הגדרות האתר לאחר הפעלה מחדש.
 - המחברת אינה שירות שרת קבוע: היא תלויה בזמן הפעילות, במגבלות ובמכסה של Kaggle.
