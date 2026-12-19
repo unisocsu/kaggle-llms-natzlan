@@ -18,6 +18,7 @@
 - `site/index.html` — אתר הצ'אט; כולל הגדרות לכתובת השרת, מפתח הגישה ובחירת מודל.
 - `.github/workflows/pages.yml` — פרסום האתר ב-GitHub Pages.
 - `.github/workflows/setup.yml` — יצירת תווית `chat` ב-GitHub.
+- `.github/workflows/start-kaggle-api.yml` — העלאת המחברת והפעלתה דרך Kaggle CLI מתוך GitHub Actions.
 - `system_prompt.txt` — הנחיות המערכת; קובץ זה מועתק לאתר ונשלח למחברת בכל בקשה.
 
 ## התקנה והפעלה
@@ -32,14 +33,15 @@ Build and deployment → Source → GitHub Actions.
 פתח Actions → Initial setup for Kaggle Benchmarks API → Run workflow.
 ההרצה יוצרת את התווית `chat` שבה האתר משתמש.
 
-### 3. הפעלת שרת Kaggle
+### 3. הפעלת שרת Kaggle דרך GitHub Actions
 
-1. פתח את [Kaggle Benchmarks](https://www.kaggle.com/benchmarks/tasks/new) ויצור מחברת Benchmarks חדשה, שבה הספרייה `kaggle_benchmarks` זמינה.
-2. ייבא או העתק למחברת את התאים מתוך `notebooks/kaggle_benchmarks_api.ipynb`.
-3. ודא שהאפשרות Internet מופעלת במחברת.
-4. הרץ את התאים לפי הסדר.
-5. בתא הראשון תופיע רשימת המודלים הזמינים במחברת.
-6. בתא הפעלת השרת יופיעו כתובת HTTPS זמנית ומפתח API. שמור אותם; אין לפרסם את המפתח.
+1. במאגר GitHub פתח Settings → Secrets and variables → Actions והוסף שני Secrets: `KAGGLE_USERNAME` (שם המשתמש שלך ב-Kaggle) ו-`KAGGLE_KEY` (מפתח ה-API של Kaggle). אין להכניס אותם לקובץ או להדביק אותם בשיחה.
+2. פתח Actions → **Start Kaggle Benchmarks API** → Run workflow.
+3. ה-Workflow מתקין Kaggle CLI, יוצר metadata למחברת פרטית עם Internet פעיל, מעלה את `notebooks/kaggle_benchmarks_api.ipynb` ומבקש מ-Kaggle להריץ אותה.
+4. בסיכום ההרצה יופיע קישור למחברת ב-Kaggle. פתח אותה והמתן עד שיופיעו רשימת המודלים, כתובת HTTPS זמנית ומפתח API.
+5. העתק את הכתובת והמפתח להגדרות אתר הצ'אט. אל תפרסם את המפתח.
+
+ה-Workflow מפעיל את המחברת, אך אינו הופך את Kaggle לשירות קבוע ואינו יכול להבטיח שהמחברת תישאר פעילה ללא הגבלת זמן. לאחר שהריצה מסתיימת או פגה, הפעל שוב את ה-Workflow והעתק את כתובת המנהרה והמפתח החדשים.
 
 רשימת המודלים נשלפת באמצעות:
 
@@ -65,7 +67,7 @@ print(models)
 - השיחות נשמרות כ-GitHub Issues.
 - האתר שולח את היסטוריית השיחה למחברת ומוסיף את תשובת המודל כתגובה ל-Issue.
 - אפשר לבחור מודל אחר דרך ההגדרות.
-- אם המחברת נעצרת או פגה, יש להפעיל אותה מחדש ולהעתיק לאתר את כתובת השרת והמפתח החדשים.
+- אם המחברת נעצרת או פגה, הפעל מחדש את ה-Workflow `Start Kaggle Benchmarks API` והעתק לאתר את כתובת השרת והמפתח החדשים.
 
 ## אבטחה ומגבלות
 
