@@ -92,6 +92,10 @@ def main() -> int:
     if issue.get("state") != "open" or issue.get("pull_request"):
         print("Issue is closed or is a pull request; skipping.")
         return 0
+    labels = {item.get("name") for item in issue.get("labels", [])}
+    if "chat" not in labels:
+        print("Issue is not labelled chat; skipping.")
+        return 0
     comments, page = [], 1
     while True:
         batch = gh_get(f"{issue_url}/comments", params={"per_page": 100, "page": page})
