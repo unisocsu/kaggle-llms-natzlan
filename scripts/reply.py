@@ -108,29 +108,16 @@ def main() -> int:
         print("The latest conversation message is not from the user; skipping.")
         return 0
     requested_model, use_search = options.get("model"), bool(options.get("web_search"))
-    if use_search:
-        try:
-            results = web_search(messages[-1]["content"])
-            if results:
-                context = "Internet search results. Use them for current factual claims and cite source URLs.\n\n"
-                for i, result in enumerate(results, 1):
-                    context += f"{i}. {result['title']}\nURL: {result['url']}\nSummary: {result['snippet']}\n\n"
-            else:
-                context = "Internet search was requested but returned no results. Be transparent and do not invent sources."
-        except Exception as exc:
-            context = f"Internet search was requested but failed ({type(exc).__name__}). Be transparent that live search was unavailable; do not claim online verification."
-        search_context = context
     system_path = ROOT / "system_prompt.txt"
     system = system_path.read_text(encoding="utf-8").strip() if system_path.exists() else ""
-    if use_search and search_context:
-        system = (system + "\n\n" if system else "") + search_context
+    system += "\n\nכללי כלים: אם המשתמש מבקש מידע עדכני וחיפוש האינטרנט מופעל, השתמש בכלי web_search ולאחר מכן web_fetch לפי הצורך. אם המשתמש מבקש לעבוד עם מאגר GitHub, השתמש בכלי github_clone; לאחר המשיכה אפשר לנתח ולערוך את הקבצים באמצעות Bash. אל תטען שאין לך אינטרנט או שאינך יכול למשוך מאגרי GitHub כאשר הכלים המתאימים זמינים. דווח בכנות אם כלי נכשל."
     try:
         available = list_models()
-        answer, model = ask(messages, system or None, requested_model)
+        answer, model = ask(messages, system or None, requested_model, enable_web_search=use_search)
         model_list = "\n".join(f"- `{item}`" for item in available)
         footer = f"\n\n---\n**מודל שנבחר:** `{model}`\n**מודלים זמינים כרגע:**\n{model_list}"
         if use_search:
-            footer += "\n\n*חיפוש באינטרנט הופעל עבור התשובה הזו.*"
+            footer += "\n\n*כלי חיפוש באינטרנט היו זמינים לתשובה הזו.*"
         body = f"{MARKER} model={model} -->\n{answer}{footer}"[:60000]
         exit_code = 0
     except Exception as exc:
