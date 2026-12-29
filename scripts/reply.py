@@ -117,6 +117,8 @@ def main() -> int:
         search_context = context
     system_path = ROOT / "system_prompt.txt"
     system = system_path.read_text(encoding="utf-8").strip() if system_path.exists() else ""
+    if use_search and search_context:
+        system = (system + "\n\n" if system else "") + search_context
     try:
         available = list_models()
         answer, model = ask(messages, system or None, requested_model)
