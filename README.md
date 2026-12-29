@@ -1,85 +1,64 @@
-# צ'אט AI דרך Kaggle Benchmarks + GitHub Issues + GitHub Pages
+# צ'אט AI דרך Kaggle Model Proxy + GitHub Actions + GitHub Issues
 
-ממשק צ'אט בעברית. השיחות נשמרות כ-GitHub Issues, אבל יצירת התשובות מתבצעת ישירות מול **Kaggle Benchmarks מתוך מחברת Kaggle** — ללא Kaggle Model Proxy וללא מפתחות API של ספקים חיצוניים.
+ממשק צ'אט בעברית. השיחות נשמרות ב-GitHub Issues. **כל בקשת מודל וכל חיפוש אינטרנט מתבצעים מתוך GitHub Actions**. המודל עצמו נצרך דרך **Kaggle Model Proxy** — אין שימוש במחברת Kaggle ואין צורך להשאיר notebook פועל.
 
-## הארכיטקטורה
+## ארכיטקטורה
 
-1. אתר GitHub Pages מציג את הצ'אט.
-2. כל שיחה והודעות המשתמש נשמרות ב-GitHub Issue.
-3. מחברת Kaggle מריצה שרת HTTP קטן ומתחברת ל-Kaggle Benchmarks SDK.
-4. האתר שולח למחברת בקשות OpenAI-compatible, והמחברת מחזירה תשובה מהמודל שנבחר.
-5. רשימת המודלים נטענת בזמן אמת מ-`kbench.llms.keys()`.
+1. אתר GitHub Pages מציג את ממשק הצ'אט ושומר הודעות ב-GitHub Issues.
+2. פתיחת Issue או הוספת תגובה מפעילה את `.github/workflows/ai-reply.yml`.
+3. GitHub Actions מרענן את פרטי הגישה ל-Kaggle Model Proxy באמצעות `kaggle benchmarks init` ו-`scripts/refresh_creds.sh`.
+4. `scripts/reply.py` בונה את היסטוריית השיחה, מבצע חיפוש אינטרנט אם המשתמש ביקש, וקורא ל-`scripts/model.py`.
+5. `scripts/model.py` שולח בקשת OpenAI-compatible לכתובת `/openapi/v1/chat/completions` של Kaggle Model Proxy.
+6. תשובת המודל מתפרסמת כתגובה ל-Issue, יחד עם שם המודל ורשימת המודלים הזמינים באותה הרצה.
 
-המחברת משתמשת במנהרת Cloudflare Quick Tunnel כדי לחשוף כתובת HTTPS זמנית. **המחברת חייבת להישאר פעילה בזמן השימוש באתר**; עצירת המחברת מפסיקה את השרת.
+## הגדרה ראשונית
 
-## קבצים עיקריים
-
-- `notebooks/kaggle_benchmarks_api.ipynb` — מחברת Kaggle שמציגה את המודלים, מפעילה שרת API ופותחת מנהרת HTTPS.
-- `site/index.html` — אתר הצ'אט; כולל הגדרות לכתובת השרת, מפתח הגישה ובחירת מודל.
-- `.github/workflows/pages.yml` — פרסום האתר ב-GitHub Pages.
-- `.github/workflows/setup.yml` — יצירת תווית `chat` ב-GitHub.
-- `.github/workflows/start-kaggle-api.yml` — העלאת המחברת והפעלתה דרך Kaggle CLI מתוך GitHub Actions.
-- `system_prompt.txt` — הנחיות המערכת; קובץ זה מועתק לאתר ונשלח למחברת בכל בקשה.
-
-## התקנה והפעלה
-
-### 1. הפעלת GitHub Pages
+### 1. GitHub Pages
 
 במאגר GitHub פתח Settings → Pages ובחר:
 Build and deployment → Source → GitHub Actions.
 
-### 2. יצירת תווית השיחות
+### 2. Secrets ל-GitHub Actions
 
-פתח Actions → Initial setup for Kaggle Benchmarks API → Run workflow.
-ההרצה יוצרת את התווית `chat` שבה האתר משתמש.
+פתח Settings → Secrets and variables → Actions והוסף:
 
-### 3. הפעלת שרת Kaggle דרך GitHub Actions
+- `KAGGLE_API_TOKEN` — מומלץ, לפי מסך API של Kaggle. לחלופין, אפשר להגדיר `KAGGLE_USERNAME` וגם `KAGGLE_KEY`.
+- אין צורך לשמור `MODEL_PROXY_URL` או `MODEL_PROXY_API_KEY` כ-Secrets קבועים: הם נוצרים/מתרעננים על ידי `kaggle benchmarks init` בכל הרצת Action ונשמרים רק בקובץ זמני `.env.proxy` בתוך סביבת הריצה.
 
-1. במאגר GitHub פתח Settings → Secrets and variables → Actions והוסף Secret אחד בשם `KAGGLE_API_TOKEN` ובו ה-API Token החדש מ-[הגדרות API של Kaggle](https://www.kaggle.com/settings/api) (Generate New Token). אין להכניס אותו לקובץ או להדביק אותו בשיחה.
-2. פתח Actions → **Start Kaggle Benchmarks API** → Run workflow.
-3. ה-Workflow מתקין Kaggle CLI, יוצר metadata למחברת פרטית עם Internet פעיל, מעלה את `notebooks/kaggle_benchmarks_api.ipynb` ומבקש מ-Kaggle להריץ אותה.
-4. בסיכום ההרצה יופיע קישור למחברת ב-Kaggle. פתח אותה והמתן עד שיופיעו רשימת המודלים, כתובת HTTPS זמנית ומפתח API.
-5. העתק את הכתובת והמפתח להגדרות אתר הצ'אט. אל תפרסם את המפתח.
+### 3. יצירת תווית לשיחות
 
-ה-Workflow מפעיל את המחברת, אך אינו הופך את Kaggle לשירות קבוע ואינו יכול להבטיח שהמחברת תישאר פעילה ללא הגבלת זמן. לאחר שהריצה מסתיימת או פגה, הפעל שוב את ה-Workflow והעתק את כתובת המנהרה והמפתח החדשים.
+פתח Actions → **Initial setup for Kaggle Model Proxy Chat** → Run workflow. הפעולה יוצרת את תווית `chat` שבה האתר משתמש.
 
-רשימת המודלים נשלפת באמצעות:
-
-```python
-import kaggle_benchmarks as kbench
-models = list(kbench.llms.keys())
-print(models)
-```
-
-### 4. חיבור אתר הצ'אט
+### 4. שימוש בצ'אט
 
 1. פתח את אתר GitHub Pages.
-2. פתח הגדרות באמצעות סמל גלגל השיניים.
-3. הזן Fine-grained GitHub Personal Access Token עם הרשאת Issues: Read and write למאגר הזה.
-4. הזן את כתובת השרת שהמחברת הציגה ואת מפתח ה-API הזמני.
-5. לחץ שמור והתחבר. האתר יטען את רשימת המודלים מהמחברת.
-6. בחר מודל ולחץ שמור והתחבר.
+2. בהגדרות הזן GitHub Fine-grained Personal Access Token עם הרשאת Issues: Read and write למאגר.
+3. שלח הודעה. GitHub Actions יופעל אוטומטית ויפרסם את תשובת המודל ב-Issue.
+4. בחר מודל בתפריט שבשורת הכתיבה. רשימת המודלים מתעדכנת מתוך הרשימה שה-Model Proxy מספקת, ומופיעה גם בסוף כל תשובת AI.
+5. סמן **חיפוש באינטרנט** כדי שה-Action יבצע חיפוש DuckDuckGo ויעביר למודל את הכותרות, התקצירים והקישורים שמצא.
 
-טוקן GitHub, כתובת השרת ומפתח ה-API נשמרים ב-localStorage של הדפדפן המקומי.
+בפעם הראשונה, לפני שהתקבלה תשובת AI, עדיין אין באתר רשימה שניתן לאכלס ממנה את תפריט בחירת המודל. לאחר התשובה הראשונה, רשימת המודלים תופיע בתגובה ותהיה זמינה לבחירה בהמשך השיחה.
 
-### 5. שימוש שוטף
+## קבצים עיקריים
 
-- השיחות נשמרות כ-GitHub Issues.
-- האתר שולח את היסטוריית השיחה למחברת ומוסיף את תשובת המודל כתגובה ל-Issue.
-- אפשר לבחור מודל אחר דרך ההגדרות.
-- אם המחברת נעצרת או פגה, הפעל מחדש את ה-Workflow `Start Kaggle Benchmarks API` והעתק לאתר את כתובת השרת והמפתח החדשים.
+- `.github/workflows/ai-reply.yml` — מפעיל את הבוט בעת פתיחת שיחה או הוספת הודעה.
+- `scripts/refresh_creds.sh` — מרענן הרשאות Kaggle Model Proxy ורשימת מודלים.
+- `scripts/model.py` — לקוח Kaggle Model Proxy.
+- `scripts/reply.py` — בניית היסטוריית שיחה, חיפוש אינטרנט ופרסום תשובה.
+- `site/index.html` — ממשק הצ'אט.
+- `.github/workflows/pages.yml` — פרסום GitHub Pages.
+- `system_prompt.txt` — הנחיות המערכת שנשלחות למודל.
+
+## חיפוש באינטרנט
+
+החיפוש מתבצע מתוך סביבת GitHub Actions מול DuckDuckGo. הוא אינו דורש מפתח API נוסף, אך תלוי בכך ש-GitHub Actions יוכל לגשת לשירות החיפוש. כאשר החיפוש נכשל או אינו מחזיר תוצאות, המודל מקבל הוראה לציין זאת ולא להציג את התשובה כאילו אומתה ברשת.
 
 ## אבטחה ומגבלות
 
-- `KAGGLE_API_TOKEN` נדרש רק ל-GitHub Actions כדי להעלות ולהפעיל את המחברת. הוא אינו נדרש בתוך המחברת עצמה או עבור בקשות הצ'אט לאחר שהשרת פועל.
-- מפתח השרת נוצר באקראי בכל הפעלה ואינו נשמר במאגר.
-- כתובת Cloudflare Quick Tunnel משתנה בכל הפעלה. יש לעדכן את הגדרות האתר לאחר הפעלה מחדש.
-- המחברת אינה שירות שרת קבוע: היא תלויה בזמן הפעילות, במגבלות ובמכסה של Kaggle.
-- רשימת המודלים נקבעת על ידי `kbench.llms` בסביבת המחברת; לא כל מודל בקטלוג Kaggle בהכרח זמין.
-- השימוש במודלים כפוף למכסת Kaggle ולתנאי השירות שלה. אין להניח שמכסה מסוימת מובטחת לכל חשבון.
-- אם המאגר ציבורי, ה-Issues והתוכן שבהם ציבוריים. לשיחות פרטיות יש להשתמש במאגר פרטי, בכפוף לזמינות GitHub Pages בתוכנית החשבון.
-- אין לשתף את טוקן GitHub או את מפתח ה-API של המחברת.
+- מפתחות Kaggle ו-Model Proxy אינם נשלחים לדפדפן ואינם נכתבים ל-Issue.
+- `.env.proxy` הוא קובץ זמני בסביבת GitHub Actions ואינו נשמר ב-repository.
+- טוקן GitHub של המשתמש נשמר ב-localStorage בדפדפן ומאפשר גישה ל-Issues בהתאם להרשאות שהוענקו לו.
+- אם המאגר ציבורי, ה-Issues והתוכן שבהם ציבוריים.
+- כל הודעה מפעילה GitHub Actions, ולכן השימוש כפוף למכסות GitHub Actions ולמכסות Kaggle Model Proxy.
+- GitHub אינו מפעיל workflow נוסף בעקבות תגובת הבוט שנכתבה באמצעות `GITHUB_TOKEN`, כדי למנוע לולאת תגובות.
 
-## הערה על קוד ישן
-
-הקבצים `scripts/model.py`, `scripts/reply.py` ו-`scripts/refresh_creds.sh` נשארו במאגר לעיון ותאימות היסטורית. זרימת הצ'אט החדשה אינה משתמשת בהם ואינה מפעילה את Kaggle Model Proxy.
