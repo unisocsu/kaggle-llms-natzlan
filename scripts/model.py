@@ -1,4 +1,4 @@
-"""Kaggle Model Proxy client with an isolated Bash tool for agentic turns."""
+"""Kaggle Model Proxy client with a network-enabled Bash workspace."""
 from __future__ import annotations
 import json
 import os
@@ -62,7 +62,7 @@ def _bash(command: str) -> str:
     uid, gid = os.getuid(), os.getgid()
     argv = [
         "docker", "run", "--rm",
-        "--network", "none",
+        "--network", "bridge",
         "--cpus", "1", "--memory", "512m", "--pids-limit", "64",
         "--read-only", "--security-opt", "no-new-privileges", "--cap-drop", "ALL",
         "--user", f"{uid}:{gid}",
@@ -194,8 +194,9 @@ def ask(messages: list[dict[str, str]], system: str | None = None, model: str | 
         tools.append({
             "type": "function",
             "function": {"name": "bash", "description": (
-                "Run a Bash command in the isolated workspace. It has no network access or secrets. "
-                "Use github_clone for repository downloads, then use Bash to inspect and edit the files."
+                "Run a Bash command in the conversation workspace with outbound internet access. "
+                "The container remains resource-limited and does not receive host environment secrets. "
+                "Use normal git, curl, wget and package tools when needed."
             ), "parameters": {"type": "object", "properties": {
                 "command": {"type": "string", "description": "Bash command to execute in /workspace."}
             }, "required": ["command"], "additionalProperties": False}},
