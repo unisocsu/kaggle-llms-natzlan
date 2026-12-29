@@ -1,64 +1,68 @@
 # צ'אט AI דרך Kaggle Model Proxy + GitHub Actions + GitHub Issues
 
-ממשק צ'אט בעברית. השיחות נשמרות ב-GitHub Issues. **כל בקשת מודל וכל חיפוש אינטרנט מתבצעים מתוך GitHub Actions**. המודל עצמו נצרך דרך **Kaggle Model Proxy** — אין שימוש במחברת Kaggle ואין צורך להשאיר notebook פועל.
+ממשק צ'אט בעברית. השיחות נשמרות ב-GitHub Issues. מודלי ה-AI נצרכים דרך Kaggle Model Proxy, מתוך סביבת GitHub Actions.
 
 ## ארכיטקטורה
 
 1. אתר GitHub Pages מציג את ממשק הצ'אט ושומר הודעות ב-GitHub Issues.
-2. פתיחת Issue או הוספת תגובה מפעילה את `.github/workflows/ai-reply.yml`.
-3. GitHub Actions מרענן את פרטי הגישה ל-Kaggle Model Proxy באמצעות `kaggle benchmarks init` ו-`scripts/refresh_creds.sh`.
-4. `scripts/reply.py` בונה את היסטוריית השיחה, מבצע חיפוש אינטרנט אם המשתמש ביקש, וקורא ל-`scripts/model.py`.
-5. `scripts/model.py` שולח בקשת OpenAI-compatible לכתובת `/openapi/v1/chat/completions` של Kaggle Model Proxy.
-6. תשובת המודל מתפרסמת כתגובה ל-Issue, יחד עם שם המודל ורשימת המודלים הזמינים באותה הרצה.
+2. **Workflow סשן אחד** מופעל ידנית או לפי לוח זמנים. הוא סורק את כל השיחות הפתוחות עם התווית `chat` ומגיב להודעות חדשות.
+3. הסשן מרענן פעם אחת את פרטי הגישה ל-Kaggle Model Proxy באמצעות `kaggle benchmarks init`.
+4. לכל שיחה נשמרת סביבת Bash זמנית נפרדת, לאורך חיי הסשן. המודל יכול לבקש פקודות Bash באמצעות tool calling, לקבל את הפלט ולהמשיך.
+5. היסטוריית השיחה נבנית מה-Issue ומהתגובות הקודמות ונשלחת למודל בכל פנייה.
+
+## הפעלה
+
+1. פתח Actions → **Persistent Kaggle Model Proxy Chat Session** → Run workflow.
+2. השאר את הריצה פעילה. היא תטפל בכל השיחות הפתוחות עם התווית `chat`.
+3. אתר הצ'אט ממשיך ליצור Issues ולהוסיף תגובות; הוא אינו מפעיל Workflow לכל הודעה.
+4. הסשן מתחדש אוטומטית לפי לוח הזמנים, ובכל מקרה אפשר להפעיל אותו ידנית.
 
 ## הגדרה ראשונית
 
-### 1. GitHub Pages
+### GitHub Pages
 
 במאגר GitHub פתח Settings → Pages ובחר:
 Build and deployment → Source → GitHub Actions.
 
-### 2. Secrets ל-GitHub Actions
+### Secrets
 
-פתח Settings → Secrets and variables → Actions והוסף:
+ב-Settings → Secrets and variables → Actions הוסף:
 
-- `KAGGLE_API_TOKEN` — מומלץ, לפי מסך API של Kaggle. לחלופין, אפשר להגדיר `KAGGLE_USERNAME` וגם `KAGGLE_KEY`.
-- אין צורך לשמור `MODEL_PROXY_URL` או `MODEL_PROXY_API_KEY` כ-Secrets קבועים: הם נוצרים/מתרעננים על ידי `kaggle benchmarks init` בכל הרצת Action ונשמרים רק בקובץ זמני `.env.proxy` בתוך סביבת הריצה.
+- `KAGGLE_API_TOKEN` — או לחלופין `KAGGLE_USERNAME` וגם `KAGGLE_KEY`.
 
-### 3. יצירת תווית לשיחות
+הקובץ `.env.proxy` נוצר זמנית בכל ריצה ואינו נשמר במאגר.
 
-פתח Actions → **Initial setup for Kaggle Model Proxy Chat** → Run workflow. הפעולה יוצרת את תווית `chat` שבה האתר משתמש.
+### הרשאות אתר
 
-### 4. שימוש בצ'אט
+באתר יש להזין GitHub Fine-grained Personal Access Token עם הרשאת Issues: Read and write למאגר.
 
-1. פתח את אתר GitHub Pages.
-2. בהגדרות הזן GitHub Fine-grained Personal Access Token עם הרשאת Issues: Read and write למאגר.
-3. שלח הודעה. GitHub Actions יופעל אוטומטית ויפרסם את תשובת המודל ב-Issue.
-4. בחר מודל בתפריט שבשורת הכתיבה. רשימת המודלים מתעדכנת מתוך הרשימה שה-Model Proxy מספקת, ומופיעה גם בסוף כל תשובת AI.
-5. סמן **חיפוש באינטרנט** כדי שה-Action יבצע חיפוש DuckDuckGo ויעביר למודל את הכותרות, התקצירים והקישורים שמצא.
+## זיכרון שיחה
 
-בפעם הראשונה, לפני שהתקבלה תשובת AI, עדיין אין באתר רשימה שניתן לאכלס ממנה את תפריט בחירת המודל. לאחר התשובה הראשונה, רשימת המודלים תופיע בתגובה ותהיה זמינה לבחירה בהמשך השיחה.
+ההודעות והתשובות נשמרות ב-Issue המתאים. בכל פנייה, `scripts/reply.py` בונה את רצף ההודעות הקודם ושולח אותו למודל (עד 40 הודעות ועד 60,000 תווים). לכן המודל מקבל את ההקשר של השיחה ולא רק את ההודעה האחרונה. היסטוריה ישנה יותר נשארת ב-GitHub גם כאשר היא חורגת מהחלון שנשלח למודל.
+
+## סביבת Bash
+
+- לכל Issue יש סביבת עבודה נפרדת שנשמרת לאורך חיי ה-Workflow.
+- פקודות רצות בתוך Docker עם `--network none`, ללא מפתחות או משתני סוד, עם מגבלת 1 CPU, 512 MB RAM ו-60 שניות לפקודה.
+- סביבת העבודה זמנית ונמחקת בסיום ריצת ה-Workflow.
+- Bash זמין רק אם מודל/ספק Kaggle Model Proxy תומך ב-OpenAI tool calling. אם אינו תומך, הצ'אט ממשיך ללא Bash.
+- אין גישה לאינטרנט מתוך Bash. חיפוש אינטרנט, אם יתווסף, נשאר כלי נפרד.
+
+## מגבלות ותפעול
+
+- GitHub Actions מגביל ריצה בודדת לשש שעות. הסשן מסיים לאחר כ-5 שעות ו-45 דקות; תזמון כל חמש שעות מבטיח ריצה עוקבת, בכפוף לתורי GitHub Actions ולמגבלות החשבון.
+- יש רק Workflow סשן פעיל אחד בכל זמן.
+- אם הסשן נכשל, אפשר להפעיל אותו מחדש דרך Actions.
+- שיחות ציבוריות במאגר ציבורי גלויות לציבור. אין לכתוב בהן מידע סודי.
+- לוגי Actions אינם אמורים לכלול תוכן הודעות, פקודות Bash או פלטי כלים.
 
 ## קבצים עיקריים
 
-- `.github/workflows/ai-reply.yml` — מפעיל את הבוט בעת פתיחת שיחה או הוספת הודעה.
-- `scripts/refresh_creds.sh` — מרענן הרשאות Kaggle Model Proxy ורשימת מודלים.
-- `scripts/model.py` — לקוח Kaggle Model Proxy.
-- `scripts/reply.py` — בניית היסטוריית שיחה, חיפוש אינטרנט ופרסום תשובה.
+- `.github/workflows/ai-reply.yml` — סשן הצ'אט המתמשך (השם נשמר כדי לא לשבור קישורים קיימים; טריגרים של issue/comment הוסרו).
+- `scripts/session.py` — סריקת שיחות, זיהוי הודעות חדשות וניהול סביבת הסשן.
+- `scripts/reply.py` — בניית היסטוריה ופרסום תשובות.
+- `scripts/model.py` — Kaggle Model Proxy ו-Bash tool.
+- `scripts/refresh_creds.sh` — רענון הרשאות Kaggle Model Proxy.
 - `site/index.html` — ממשק הצ'אט.
-- `.github/workflows/pages.yml` — פרסום GitHub Pages.
-- `system_prompt.txt` — הנחיות המערכת שנשלחות למודל.
-
-## חיפוש באינטרנט
-
-החיפוש מתבצע מתוך סביבת GitHub Actions מול DuckDuckGo. הוא אינו דורש מפתח API נוסף, אך תלוי בכך ש-GitHub Actions יוכל לגשת לשירות החיפוש. כאשר החיפוש נכשל או אינו מחזיר תוצאות, המודל מקבל הוראה לציין זאת ולא להציג את התשובה כאילו אומתה ברשת.
-
-## אבטחה ומגבלות
-
-- מפתחות Kaggle ו-Model Proxy אינם נשלחים לדפדפן ואינם נכתבים ל-Issue.
-- `.env.proxy` הוא קובץ זמני בסביבת GitHub Actions ואינו נשמר ב-repository.
-- טוקן GitHub של המשתמש נשמר ב-localStorage בדפדפן ומאפשר גישה ל-Issues בהתאם להרשאות שהוענקו לו.
-- אם המאגר ציבורי, ה-Issues והתוכן שבהם ציבוריים.
-- כל הודעה מפעילה GitHub Actions, ולכן השימוש כפוף למכסות GitHub Actions ולמכסות Kaggle Model Proxy.
-- GitHub אינו מפעיל workflow נוסף בעקבות תגובת הבוט שנכתבה באמצעות `GITHUB_TOKEN`, כדי למנוע לולאת תגובות.
+- `system_prompt.txt` — הנחיות המערכת.
 

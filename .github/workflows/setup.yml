@@ -16,7 +16,8 @@ jobs:
         run: |
           {
             echo "### GitHub chat storage is ready"
-            echo "- New issues and comments trigger the AI reply workflow."
-            echo "- GitHub Actions calls Kaggle Model Proxy directly; no Kaggle notebook is used."
+            echo "- Start the Persistent Kaggle Model Proxy Chat Session from Actions."
+            echo "- One session polls open chat issues and replies to new messages."
+            echo "- The session uses an isolated, network-disabled Bash container when supported by the selected model."
             echo "- Add KAGGLE_API_TOKEN (or KAGGLE_USERNAME and KAGGLE_KEY) under Actions secrets."
           } >> "$GITHUB_STEP_SUMMARY"

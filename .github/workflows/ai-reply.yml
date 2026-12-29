@@ -1,31 +1,23 @@
-name: Reply with Kaggle Model Proxy
+name: Persistent Kaggle Model Proxy Chat Session
+
 on:
-  issues:
-    types: [opened]
-  issue_comment:
-    types: [created]
   workflow_dispatch:
-    inputs:
-      issue_number:
-        description: Issue number to answer
-        required: true
-        type: number
+  schedule:
+    # The preceding session exits before the next scheduled run.
+    - cron: "0 */5 * * *"
 
 permissions:
   contents: read
   issues: write
 
 concurrency:
-  group: issue-ai-reply-${{ github.event.issue.number || inputs.issue_number }}
+  group: kaggle-chat-session
   cancel-in-progress: false
 
 jobs:
-  reply:
-    if: >-
-      github.event_name != 'issue_comment' ||
-      (github.event.issue.pull_request == null && github.event.comment.user.type != 'Bot')
+  session:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -41,9 +33,10 @@ jobs:
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
           KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
         run: bash scripts/refresh_creds.sh
-      - name: Generate and post the AI reply
+      - name: Start persistent chat session
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue_number }}
-        run: python scripts/reply.py
+          CHAT_POLL_SECONDS: "10"
+          CHAT_SESSION_SECONDS: "20700"
+        run: python scripts/session.py
