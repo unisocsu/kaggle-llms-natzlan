@@ -45,7 +45,7 @@ def build_messages(issue: dict, comments: list[dict]) -> tuple[list[dict[str, st
         if text.startswith(MARKER):
             head, _, rest = text.partition("-->")
             if "error" not in head.lower():
-                messages.append({"role": "assistant", "content": rest.strip()})
+                assistant_text = rest.strip().split("\n\n---\n**מודל שנבחר:**", 1)[0].strip()\n                messages.append({"role": "assistant", "content": assistant_text})
         else:
             messages.append({"role": "user", "content": text})
             latest_options = comment_options
@@ -114,7 +114,7 @@ def main() -> int:
                 context = "Internet search was requested but returned no results. Be transparent and do not invent sources."
         except Exception as exc:
             context = f"Internet search was requested but failed ({type(exc).__name__}). Be transparent that live search was unavailable; do not claim online verification."
-        messages.append({"role": "system", "content": context})
+        search_context = context
     system_path = ROOT / "system_prompt.txt"
     system = system_path.read_text(encoding="utf-8").strip() if system_path.exists() else ""
     try:
