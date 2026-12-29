@@ -1,4 +1,4 @@
-name: Initial setup for Kaggle Benchmarks API
+name: Initial setup for Kaggle Model Proxy Chat
 on:
   workflow_dispatch:
 permissions:
@@ -16,8 +16,7 @@ jobs:
         run: |
           {
             echo "### GitHub chat storage is ready"
-            echo "- The AI model now runs from the Kaggle notebook in notebooks/kaggle_benchmarks_api.ipynb."
-            echo "- Open the notebook in Kaggle, enable Internet, and run all cells."
-            echo "- Copy the temporary API URL and API key into the chat site's Settings."
-            echo "- Keep the Kaggle notebook session running while using the chat."
+            echo "- New issues and comments trigger the AI reply workflow."
+            echo "- GitHub Actions calls Kaggle Model Proxy directly; no Kaggle notebook is used."
+            echo "- Add KAGGLE_API_TOKEN (or KAGGLE_USERNAME and KAGGLE_KEY) under Actions secrets."
           } >> "$GITHUB_STEP_SUMMARY"
