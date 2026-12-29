@@ -107,7 +107,7 @@ def main() -> int:
         docker_ok = False
     os.environ["BASH_ENABLED"] = "1" if docker_ok else "0"
     if docker_ok:
-        print("Isolated Bash workspace is ready (network disabled, no secrets mounted).")
+        print("Bash workspace is ready (outbound network enabled, no host secrets mounted).")
     else:
         print("Docker sandbox unavailable; chat will continue without Bash.")
     print("Persistent chat session started. Polling open chat issues.")
