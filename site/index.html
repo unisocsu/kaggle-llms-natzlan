@@ -79,13 +79,14 @@ async function loadConfig(){
  $("#sidefoot").textContent=config.repo||"GitHub Issues · Kaggle AI";
 }
 function fillModelSelect(){const select=$("#chatModelSelect");select.innerHTML='<option value="">בחירת מודל (ברירת מחדל)</option>';availableModels.forEach(model=>{const option=document.createElement("option");option.value=model;option.textContent=model;select.appendChild(option);});if(selectedModel&&!availableModels.includes(selectedModel)){selectedModel="";localStorage.setItem(MODEL_STORE,"");}select.value=selectedModel;}
-function updateModelsFromReply(text){const section=String(text||"").split("**מודלים זמינים כרגע:**")[1];if(!section)return;const names=[...section.matchAll(/- `([^`]+)`/g)].map(match=>match[1]);if(names.length){availableModels=[...new Set(names)];fillModelSelect();}}
+function updateModelsFromReply(text){const section=String(text||"").split("**מודלים זמינים כרגע:**")[1];if(!section)return false;const names=[...section.matchAll(/- `([^`]+)`/g)].map(match=>match[1]);if(names.length){availableModels=[...new Set(names)];fillModelSelect();return true;}return false;}
+async function loadModelCatalog(issues){if(availableModels.length)return;for(const issue of issues.slice(0,12)){try{const comments=await commentsFor(issue.number);for(let i=comments.length-1;i>=0;i--){const body=comments[i].body||"",marker=/^<!-- ai-reply([^>]*)-->\\s*/.exec(body);if(marker&&updateModelsFromReply(body.slice(marker[0].length)))return;}}catch(error){/* A single inaccessible issue should not prevent the chat from loading. */}}}
 function showLogin(message){$("#loginError").textContent=message||"";$("#token").value=token;$("#login").showModal();}
 function showError(error){const el=document.createElement("div");el.className="bubble assistant error";el.textContent="שגיאה: "+error.message;$("#messages").appendChild(el);$("#messages").scrollTop=$("#messages").scrollHeight;}
 function setEmpty(){current=null;waiting=false;lastSignature="";$("#title").textContent="שיחה חדשה";$("#messages").innerHTML='<div id="empty">כתוב הודעה כדי להתחיל שיחה חדשה.</div>';}
 async function refreshList(){
  const items=await api("/issues?state=open&labels="+encodeURIComponent(config.label)+"&per_page=100&sort=updated&direction=desc"),list=$("#conversations");list.innerHTML="";
- items.filter(item=>!item.pull_request).forEach(item=>{const li=document.createElement("li");li.textContent=item.title;li.title=item.title;if(item.number===current)li.className="active";li.onclick=()=>{openConversation(item.number);$("#sidebar").classList.remove("open");};list.appendChild(li);});
+ const chatIssues=items.filter(item=>!item.pull_request);chatIssues.forEach(item=>{const li=document.createElement("li");li.textContent=item.title;li.title=item.title;if(item.number===current)li.className="active";li.onclick=()=>{openConversation(item.number);$("#sidebar").classList.remove("open");};list.appendChild(li);});await loadModelCatalog(chatIssues);
 }
 async function commentsFor(number){let result=[],page=1;while(true){const part=await api("/issues/"+number+"/comments?per_page=100&page="+page);result=result.concat(part);if(part.length<100)break;page++;}return result;}
 async function loadConversation(){
