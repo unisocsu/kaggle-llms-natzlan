@@ -2,8 +2,8 @@
 set -euo pipefail
 
 if [[ -z "${KAGGLE_API_TOKEN:-}" && ( -z "${KAGGLE_USERNAME:-}" || -z "${KAGGLE_KEY:-}" ) ]]; then
-  echo "::error::Add KAGGLE_API_TOKEN, or both KAGGLE_USERNAME and KAGGLE_KEY, as repository Actions secrets."
-  exit 1
+  echo "Kaggle credentials are not configured; skipping Kaggle Model Proxy setup. Kado can still be used."
+  exit 0
 fi
 
 rm -f .env.proxy
