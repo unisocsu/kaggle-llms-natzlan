@@ -39,4 +39,5 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           CHAT_POLL_SECONDS: "10"
           CHAT_SESSION_SECONDS: "20700"
+          KADO_API_KEY: ${{ secrets.KADO_API_KEY }}
         run: python scripts/session.py
