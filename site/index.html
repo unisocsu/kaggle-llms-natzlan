@@ -35,7 +35,6 @@ dialog input{width:100%;padding:11px;border:1px solid var(--line);border-radius:
 <p class="muted">GitHub שומר את השיחות ומפעיל את הבוט דרך GitHub Actions. מודלי ה־AI מסופקים באמצעות Kaggle Model Proxy. אין צורך לפתוח מחברת Kaggle או להזין מפתח Model Proxy באתר.</p>
 <label for="token">GitHub Fine-grained token (Issues: Read and write)</label><input id="token" type="password" autocomplete="off" placeholder="github_pat_...">
 <p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">יצירת טוקן ב-GitHub</a></p>
-<label for="modelSelect">מודל</label><select id="modelSelect" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)"><option value="">ברירת מחדל</option></select>
 <div id="loginError"></div>
 <p><button class="btn primary" id="saveToken" type="button">שמור והתחבר</button> <button class="btn" id="removeToken" type="button">מחק טוקן GitHub</button> <button class="btn" id="cancelLogin" type="button">ביטול</button></p></dialog>
 <script>
