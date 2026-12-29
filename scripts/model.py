@@ -4,6 +4,9 @@ import json
 import os
 import subprocess
 from pathlib import Path
+from urllib.parse import urlparse
+import base64
+from bs4 import BeautifulSoup
 from typing import Any
 import requests
 from dotenv import load_dotenv
@@ -83,6 +86,78 @@ def _bash(command: str) -> str:
     except Exception as exc:
         return f"Bash execution failed ({type(exc).__name__}): {str(exc)[:500]}"
 
+def _web_search(query: str, limit: int = 6) -> str:
+    if not query.strip() or len(query) > 1000:
+        return "Provide a concise search query (maximum 1000 characters)."
+    response = requests.get(
+        "https://html.duckduckgo.com/html/", params={"q": query},
+        headers={"User-Agent": "Mozilla/5.0 (compatible; GitHubActionsChat/1.0)"},
+        timeout=25,
+    )
+    response.raise_for_status()
+    soup = BeautifulSoup(response.text, "html.parser")
+    results = []
+    for item in soup.select(".result"):
+        link = item.select_one("a.result__a")
+        snippet = item.select_one(".result__snippet")
+        if not link:
+            continue
+        url = link.get("href", "")
+        parsed = urlparse(url)
+        if parsed.netloc.endswith("duckduckgo.com") and parsed.path.startswith("/l/"):
+            from urllib.parse import parse_qs
+            url = parse_qs(parsed.query).get("uddg", [url])[0]
+        if url.startswith("http"):
+            results.append({"title": link.get_text(" ", strip=True), "url": url,
+                            "snippet": snippet.get_text(" ", strip=True) if snippet else ""})
+        if len(results) >= max(1, min(limit, 8)):
+            break
+    return json.dumps(results, ensure_ascii=False)
+
+def _web_fetch(url: str) -> str:
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or not parsed.netloc:
+        return "Only HTTPS URLs are supported."
+    response = requests.get(url, headers={"User-Agent": "Mozilla/5.0 (compatible; GitHubActionsChat/1.0)"},
+                            timeout=25, allow_redirects=True)
+    response.raise_for_status()
+    if urlparse(response.url).scheme != "https":
+        return "Redirect to a non-HTTPS URL rejected."
+    soup = BeautifulSoup(response.text, "html.parser")
+    for node in soup(["script", "style", "nav", "footer", "header", "noscript"]):
+        node.decompose()
+    return soup.get_text(" ", strip=True)[:15000] or "(No readable page text.)"
+
+def _github_clone(url: str, destination: str = "") -> str:
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or parsed.hostname not in {"github.com", "www.github.com"}:
+        return "Only HTTPS GitHub repository URLs are supported."
+    workspace = Path(os.getenv("BASH_WORKSPACE", "")).resolve()
+    if not workspace.is_dir():
+        return "The conversation workspace is unavailable."
+    relative = destination.strip() or parsed.path.strip("/").removesuffix(".git").split("/")[-1]
+    target = (workspace / relative).resolve()
+    if target == workspace or not target.is_relative_to(workspace):
+        return "Destination must be a new directory inside the conversation workspace."
+    if target.exists():
+        return "Destination already exists; choose another directory."
+    target.parent.mkdir(parents=True, exist_ok=True)
+    env = os.environ.copy()
+    token = env.get("GITHUB_TOKEN", "").strip()
+    if token:
+        auth = base64.b64encode(f"x-access-token:{token}".encode()).decode()
+        env["GIT_CONFIG_COUNT"] = "1"
+        env["GIT_CONFIG_KEY_0"] = "http.https://github.com/.extraheader"
+        env["GIT_CONFIG_VALUE_0"] = f"AUTHORIZATION: basic {auth}"
+    try:
+        result = subprocess.run(["git", "clone", "--depth", "1", url, str(target)],
+                                capture_output=True, text=True, timeout=180, env=env, check=False)
+        if result.returncode:
+            return f"git clone failed (exit {result.returncode}): {(result.stderr or '')[-1500:]}"
+        return f"Repository cloned into /workspace/{target.relative_to(workspace)}"
+    except subprocess.TimeoutExpired:
+        return "git clone timed out after 180 seconds."
+
 def _post(payload: dict[str, Any]) -> dict[str, Any]:
     response = requests.post(
         f"{_base_url()}/openapi/v1/chat/completions",
@@ -96,7 +171,7 @@ def _post(payload: dict[str, Any]) -> dict[str, Any]:
         raise RuntimeError(f"Model Proxy returned HTTP {response.status_code}: {detail}")
     return response.json()
 
-def ask(messages: list[dict[str, str]], system: str | None = None, model: str | None = None) -> tuple[str, str]:
+def ask(messages: list[dict[str, str]], system: str | None = None, model: str | None = None, enable_web_search: bool = False) -> tuple[str, str]:
     selected = choose_model(model)
     conversation: list[dict[str, Any]] = []
     if system:
@@ -104,28 +179,36 @@ def ask(messages: list[dict[str, str]], system: str | None = None, model: str | 
     conversation.extend(messages)
     payload: dict[str, Any] = {"model": selected, "messages": conversation}
 
-    tools = None
+    tools = [{
+        "type": "function",
+        "function": {
+            "name": "github_clone",
+            "description": "Clone a public or repository-accessible GitHub repository into the conversation workspace. Use this instead of trying git clone from sandbox Bash.",
+            "parameters": {"type": "object", "properties": {
+                "url": {"type": "string", "description": "HTTPS GitHub repository URL"},
+                "destination": {"type": "string", "description": "Optional directory name inside the workspace"}
+            }, "required": ["url"], "additionalProperties": False},
+        },
+    }]
     if os.getenv("BASH_ENABLED") == "1":
-        tools = [{
+        tools.append({
             "type": "function",
-            "function": {
-                "name": "bash",
-                "description": (
-                    "Run a Bash command in the conversation's isolated workspace. "
-                    "The workspace persists during this workflow session. It has no network access, "
-                    "no secrets, and is limited to 1 CPU, 512 MB RAM and 60 seconds per command. "
-                    "Use it to inspect files, write code, run local tests and process data."
-                ),
-                "parameters": {
-                    "type": "object",
-                    "properties": {"command": {"type": "string", "description": "Bash command to execute in /workspace."}},
-                    "required": ["command"],
-                    "additionalProperties": False,
-                },
-            },
-        }]
-        payload["tools"] = tools
-        payload["tool_choice"] = "auto"
+            "function": {"name": "bash", "description": (
+                "Run a Bash command in the isolated workspace. It has no network access or secrets. "
+                "Use github_clone for repository downloads, then use Bash to inspect and edit the files."
+            ), "parameters": {"type": "object", "properties": {
+                "command": {"type": "string", "description": "Bash command to execute in /workspace."}
+            }, "required": ["command"], "additionalProperties": False}},
+        })
+    if enable_web_search:
+        tools.extend([
+            {"type": "function", "function": {"name": "web_search", "description": "Search the live web for current information. Return source titles, URLs and snippets.", "parameters": {
+                "type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"], "additionalProperties": False}}},
+            {"type": "function", "function": {"name": "web_fetch", "description": "Read the main text of a public HTTPS web page. Use URLs found through web_search or supplied by the user.", "parameters": {
+                "type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"], "additionalProperties": False}}},
+        ])
+    payload["tools"] = tools
+    payload["tool_choice"] = "auto"
 
     for _ in range(MAX_TOOL_ROUNDS):
         try:
@@ -166,12 +249,18 @@ def ask(messages: list[dict[str, str]], system: str | None = None, model: str | 
             name = function.get("name")
             try:
                 args = json.loads(function.get("arguments") or "{}")
-                if name != "bash":
-                    result = f"Unsupported tool: {name}"
-                elif not isinstance(args, dict) or not isinstance(args.get("command"), str):
-                    result = "Invalid bash arguments: expected an object with a command string."
-                else:
+                if not isinstance(args, dict):
+                    result = "Invalid tool arguments."
+                elif name == "bash" and isinstance(args.get("command"), str):
                     result = _bash(args["command"])
+                elif name == "web_search" and enable_web_search and isinstance(args.get("query"), str):
+                    result = _web_search(args["query"])
+                elif name == "web_fetch" and enable_web_search and isinstance(args.get("url"), str):
+                    result = _web_fetch(args["url"])
+                elif name == "github_clone" and isinstance(args.get("url"), str):
+                    result = _github_clone(args["url"], str(args.get("destination") or ""))
+                else:
+                    result = f"Unsupported tool or invalid arguments: {name}"
             except Exception as exc:
                 result = f"Tool argument error ({type(exc).__name__}): {str(exc)[:500]}"
             conversation.append({"role": "tool", "tool_call_id": call_id, "content": result})
