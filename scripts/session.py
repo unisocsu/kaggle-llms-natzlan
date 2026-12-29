@@ -121,11 +121,12 @@ def main() -> int:
             for issue in issues:
                 number = int(issue["number"])
                 updated = str(issue.get("updated_at") or "")
-                if seen_updates.get(number) == updated:
+                same_update = seen_updates.get(number) == updated
+                if same_update and number not in retry_after:
                     continue
-                seen_updates[number] = updated
                 if time.monotonic() < retry_after.get(number, 0):
                     continue
+                seen_updates[number] = updated
                 try:
                     comments = list_comments(repo, number)
                     if is_pending(issue, comments):
@@ -133,6 +134,8 @@ def main() -> int:
                         code = answer_issue(repo, number)
                         if code:
                             retry_after[number] = time.monotonic() + 60
+                        else:
+                            retry_after.pop(number, None)
                 except Exception as exc:
                     retry_after[number] = time.monotonic() + 60
                     print(f"Issue #{number}: processing failed ({type(exc).__name__}).")
