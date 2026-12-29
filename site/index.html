@@ -78,7 +78,7 @@ async function loadConfig(){
  if(!config.repo){const parts=location.pathname.split("/").filter(Boolean);if(location.hostname.endsWith("github.io")&&parts.length)config.repo=location.hostname.split(".")[0]+"/"+parts[0];}
  $("#sidefoot").textContent=config.repo||"GitHub Issues · Kaggle AI";
 }
-function fillModelSelect(){const select=$("#chatModelSelect");select.innerHTML='<option value="">בחירת מודל (ברירת מחדל)</option>';availableModels.forEach(model=>{const option=document.createElement("option");option.value=model;option.textContent=model;select.appendChild(option);});select.value=availableModels.includes(selectedModel)?selectedModel:"";}
+function fillModelSelect(){const select=$("#chatModelSelect");select.innerHTML='<option value="">בחירת מודל (ברירת מחדל)</option>';availableModels.forEach(model=>{const option=document.createElement("option");option.value=model;option.textContent=model;select.appendChild(option);});if(selectedModel&&!availableModels.includes(selectedModel)){selectedModel="";localStorage.setItem(MODEL_STORE,"");}select.value=selectedModel;}
 function updateModelsFromReply(text){const section=String(text||"").split("**מודלים זמינים כרגע:**")[1];if(!section)return;const names=[...section.matchAll(/- `([^`]+)`/g)].map(match=>match[1]);if(names.length){availableModels=[...new Set(names)];fillModelSelect();}}
 function showLogin(message){$("#loginError").textContent=message||"";$("#token").value=token;$("#login").showModal();}
 function showError(error){const el=document.createElement("div");el.className="bubble assistant error";el.textContent="שגיאה: "+error.message;$("#messages").appendChild(el);$("#messages").scrollTop=$("#messages").scrollHeight;}
