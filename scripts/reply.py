@@ -2,6 +2,7 @@
 from __future__ import annotations
 import os
 import re
+import hashlib
 import sys
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -13,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from model import ask, list_models  # noqa: E402
 
 MARKER = "<!-- ai-reply"
-OPTIONS_RE = re.compile(r"^<!-- chat-options(?:\s+model=([^\s>]+))?(?:\s+web_search=(1|0))?\s*-->\s*", re.I)
+OPTIONS_RE = re.compile(r"^<!-- chat-options(?:\s+provider=(kaggle|kado))?(?:\s+model=([^\s>]+))?(?:\s+web_search=(1|0))?\s*-->\s*", re.I)
 MAX_MESSAGES = 40
 MAX_CHARS = 60000
 API = "https://api.github.com"
@@ -30,7 +31,7 @@ def strip_options(text: str) -> tuple[str, dict]:
     match = OPTIONS_RE.match(text)
     if not match:
         return text.strip(), {}
-    return text[match.end():].strip(), {"model": match.group(1), "web_search": match.group(2) == "1"}
+    return text[match.end():].strip(), {"provider": match.group(1) or "kaggle", "model": match.group(2), "web_search": match.group(3) == "1"}
 
 def build_messages(issue: dict, comments: list[dict]) -> tuple[list[dict[str, str]], dict]:
     title = (issue.get("title") or "").strip()
@@ -107,13 +108,17 @@ def main() -> int:
     if not messages or messages[-1]["role"] != "user":
         print("The latest conversation message is not from the user; skipping.")
         return 0
-    requested_model, use_search = options.get("model"), bool(options.get("web_search"))
+    provider = options.get("provider", "kaggle")
+    requested_model = options.get("model") or ("kado" if provider == "kado" else None)
+    use_search = bool(options.get("web_search"))
     system_path = ROOT / "system_prompt.txt"
     system = system_path.read_text(encoding="utf-8").strip() if system_path.exists() else ""
     system += "\n\nכללי כלים: אם המשתמש מבקש מידע עדכני וחיפוש האינטרנט מופעל, השתמש בכלי web_search ולאחר מכן web_fetch לפי הצורך. אם המשתמש מבקש לעבוד עם מאגר GitHub, השתמש בכלי github_clone; לאחר המשיכה אפשר לנתח ולערוך את הקבצים באמצעות Bash. אל תטען שאין לך אינטרנט או שאינך יכול למשוך מאגרי GitHub כאשר הכלים המתאימים זמינים. דווח בכנות אם כלי נכשל."
     try:
-        available = list_models()
-        answer, model = ask(messages, system or None, requested_model, enable_web_search=use_search)
+        available = ["kado"] if provider == "kado" else list_models()
+        safety_id = "usr_" + hashlib.sha256(f"{repo}:{number}".encode("utf-8")).hexdigest()[:32]
+        answer, model = ask(messages, system or None, requested_model, enable_web_search=use_search,
+                            provider=provider, safety_identifier=safety_id)
         model_list = "\n".join(f"- `{item}`" for item in available)
         footer = f"\n\n---\n**מודל שנבחר:** `{model}`\n**מודלים זמינים כרגע:**\n{model_list}"
         if use_search:
@@ -122,7 +127,7 @@ def main() -> int:
         exit_code = 0
     except Exception as exc:
         detail = str(exc)
-        for name in ("MODEL_PROXY_API_KEY", "KAGGLE_API_TOKEN", "KAGGLE_KEY", "GITHUB_TOKEN"):
+        for name in ("MODEL_PROXY_API_KEY", "KADO_API_KEY", "KAGGLE_API_TOKEN", "KAGGLE_KEY", "GITHUB_TOKEN"):
             secret = os.environ.get(name, "")
             if secret:
                 detail = detail.replace(secret, "***")
