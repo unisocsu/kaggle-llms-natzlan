@@ -2,6 +2,7 @@
 from __future__ import annotations
 import json
 import os
+import hashlib
 import subprocess
 from pathlib import Path
 from urllib.parse import urlparse
@@ -158,26 +159,46 @@ def _github_clone(url: str, destination: str = "") -> str:
     except subprocess.TimeoutExpired:
         return "git clone timed out after 180 seconds."
 
-def _post(payload: dict[str, Any]) -> dict[str, Any]:
-    response = requests.post(
-        f"{_base_url()}/openapi/v1/chat/completions",
-        headers=_headers(), json=payload, timeout=TIMEOUT,
-    )
+def _post(payload: dict[str, Any], provider: str = "kaggle", enable_web_search: bool = False) -> dict[str, Any]:
+    if provider == "kado":
+        key = os.getenv("KADO_API_KEY", "").strip()
+        if not key:
+            raise RuntimeError("KADO_API_KEY is missing. Add it as a GitHub Actions repository secret.")
+        headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+        if not enable_web_search:
+            headers["x-kado-web-search"] = "off"
+        url = "https://api.kado.so/v1/chat/completions"
+        provider_name = "Kado"
+    else:
+        headers = _headers()
+        url = f"{_base_url()}/openapi/v1/chat/completions"
+        provider_name = "Kaggle Model Proxy"
+    response = requests.post(url, headers=headers, json=payload, timeout=TIMEOUT)
     if not response.ok:
         detail = response.text[:1200]
-        secret = os.getenv("MODEL_PROXY_API_KEY", "")
-        if secret:
-            detail = detail.replace(secret, "***")
-        raise RuntimeError(f"Model Proxy returned HTTP {response.status_code}: {detail}")
+        for secret_name in ("MODEL_PROXY_API_KEY", "KADO_API_KEY"):
+            secret = os.getenv(secret_name, "")
+            if secret:
+                detail = detail.replace(secret, "***")
+        raise RuntimeError(f"{provider_name} returned HTTP {response.status_code}: {detail}")
     return response.json()
 
-def ask(messages: list[dict[str, str]], system: str | None = None, model: str | None = None, enable_web_search: bool = False) -> tuple[str, str]:
-    selected = choose_model(model)
+def ask(messages: list[dict[str, str]], system: str | None = None, model: str | None = None,
+        enable_web_search: bool = False, provider: str = "kaggle",
+        safety_identifier: str | None = None) -> tuple[str, str]:
+    if provider == "kado":
+        selected = (model or "kado").strip()
+        if selected != "kado":
+            raise ValueError("Kado Managed API uses model ID 'kado'.")
+    else:
+        selected = choose_model(model)
     conversation: list[dict[str, Any]] = []
     if system:
         conversation.append({"role": "system", "content": system})
     conversation.extend(messages)
     payload: dict[str, Any] = {"model": selected, "messages": conversation}
+    if provider == "kado":
+        payload["safety_identifier"] = safety_identifier or hashlib.sha256(b"kaggle-issues-chat-default-user").hexdigest()
 
     tools = [{
         "type": "function",
@@ -213,7 +234,7 @@ def ask(messages: list[dict[str, str]], system: str | None = None, model: str | 
 
     for _ in range(MAX_TOOL_ROUNDS):
         try:
-            data = _post(payload)
+            data = _post(payload, provider, enable_web_search)
         except RuntimeError as exc:
             # Some Model Proxy models/providers do not implement OpenAI tool calling.
             # Retry once without tools so ordinary chat remains available.
@@ -221,7 +242,7 @@ def ask(messages: list[dict[str, str]], system: str | None = None, model: str | 
                 payload.pop("tools", None)
                 payload.pop("tool_choice", None)
                 tools = None
-                data = _post(payload)
+                data = _post(payload, provider, enable_web_search)
             else:
                 raise
         choices = data.get("choices") or []
@@ -274,7 +295,7 @@ def ask(messages: list[dict[str, str]], system: str | None = None, model: str | 
         "role": "system",
         "content": "Do not call more tools. Give the user the best final answer using the tool results already received.",
     }]
-    data = _post(payload)
+    data = _post(payload, provider, enable_web_search)
     choices = data.get("choices") or []
     message = (choices[0].get("message") or {}) if choices else {}
     answer = str(message.get("content") or "").strip()
