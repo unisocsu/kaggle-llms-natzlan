@@ -28,9 +28,10 @@ Build and deployment → Source → GitHub Actions.
 
 ב-Settings → Secrets and variables → Actions הוסף:
 
-- `KAGGLE_API_TOKEN` — או לחלופין `KAGGLE_USERNAME` וגם `KAGGLE_KEY`.
+- `KAGGLE_API_TOKEN` — או לחלופין `KAGGLE_USERNAME` וגם `KAGGLE_KEY` (נדרש עבור Kaggle Model Proxy).
+- `KADO_API_KEY` — מפתח שרת של Kado (אופציונלי; נדרש רק אם בוחרים Kado API בממשק).
 
-הקובץ `.env.proxy` נוצר זמנית בכל ריצה ואינו נשמר במאגר.
+הקובץ `.env.proxy` נוצר זמנית בכל ריצה ואינו נשמר במאגר. בחירת Kado אינה תלויה בפרטי הגישה של Kaggle; היא משתמשת ב-`https://api.kado.so/v1` ובמודל `kado`.
 
 ### הרשאות אתר
 
@@ -39,6 +40,10 @@ Build and deployment → Source → GitHub Actions.
 ## זיכרון שיחה
 
 ההודעות והתשובות נשמרות ב-Issue המתאים. בכל פנייה, `scripts/reply.py` בונה את רצף ההודעות הקודם ושולח אותו למודל (עד 40 הודעות ועד 60,000 תווים). לכן המודל מקבל את ההקשר של השיחה ולא רק את ההודעה האחרונה. היסטוריה ישנה יותר נשארת ב-GitHub גם כאשר היא חורגת מהחלון שנשלח למודל.
+
+## ספקי מודלים
+
+בממשק אפשר לבחור בין Kaggle Model Proxy לבין Kado API. עבור Kado יש להגדיר את `KADO_API_KEY` ב-GitHub Actions Secrets. בקשות נשלחות ל-`https://api.kado.so/v1/chat/completions` עם המודל `kado`; לכל Issue נוצר `safety_identifier` יציב ואנונימי באמצעות SHA-256 של מזהה המאגר ומספר השיחה. המפתח נשאר בצד השרת ואינו נחשף בדפדפן. Kado תומך ב-OpenAI-compatible tool calling. כאשר חיפוש האינטרנט כבוי, נשלח גם `x-kado-web-search: off`.
 
 ## כלי אינטרנט ו-GitHub
 
