@@ -32,7 +32,7 @@ dialog input{width:100%;padding:11px;border:1px solid var(--line);border-radius:
 <form id="composer"><textarea id="message" rows="1" placeholder="כתוב הודעה..."></textarea><select id="chatProviderSelect" aria-label="בחירת ספק"><option value="kaggle">Kaggle Model Proxy</option><option value="kado">Kado API</option></select><select id="chatModelSelect" aria-label="בחירת מודל"><option value="">מודל ברירת מחדל</option></select><label id="webSearchLabel"><input id="webSearch" type="checkbox"> חיפוש באינטרנט</label><button class="btn primary" id="send" type="submit">שלח</button></form></main>
 </div>
 <dialog id="login"><h3>הגדרות חיבור</h3>
-<p class="muted">GitHub שומר את השיחות ומפעיל את הבוט דרך GitHub Actions. מודלי ה־AI מסופקים באמצעות Kaggle Model Proxy. אין צורך לפתוח מחברת Kaggle או להזין מפתח Model Proxy באתר.</p>
+<p class="muted">GitHub שומר את השיחות ומפעיל את הבוט דרך GitHub Actions. מודלי ה־AI מסופקים באמצעות Kaggle Model Proxy או Kado API, לפי הבחירה במסך הצ'אט. מפתחות הספק נשמרים ב-GitHub Actions Secrets ולא באתר.</p>
 <label for="token">GitHub Fine-grained token (Issues ו-Actions: Read and write)</label><input id="token" type="password" autocomplete="off" placeholder="github_pat_...">
 <p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">יצירת טוקן ב-GitHub</a></p>
 <div id="loginError"></div>
