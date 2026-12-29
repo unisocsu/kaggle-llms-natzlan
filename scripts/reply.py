@@ -45,7 +45,8 @@ def build_messages(issue: dict, comments: list[dict]) -> tuple[list[dict[str, st
         if text.startswith(MARKER):
             head, _, rest = text.partition("-->")
             if "error" not in head.lower():
-                assistant_text = rest.strip().split("\n\n---\n**מודל שנבחר:**", 1)[0].strip()\n                messages.append({"role": "assistant", "content": assistant_text})
+                assistant_text = rest.strip().split("\n\n---\n**מודל שנבחר:**", 1)[0].strip()
+                messages.append({"role": "assistant", "content": assistant_text})
         else:
             messages.append({"role": "user", "content": text})
             latest_options = comment_options
