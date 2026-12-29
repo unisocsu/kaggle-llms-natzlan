@@ -12,10 +12,10 @@
 
 ## הפעלה
 
-1. פתח Actions → **Persistent Kaggle Model Proxy Chat Session** → Run workflow.
+1. באתר הצ'אט לחץ על **הפעל סשן**. הכפתור שולח בקשת `workflow_dispatch` ל-GitHub Actions.
 2. השאר את הריצה פעילה. היא תטפל בכל השיחות הפתוחות עם התווית `chat`.
 3. אתר הצ'אט ממשיך ליצור Issues ולהוסיף תגובות; הוא אינו מפעיל Workflow לכל הודעה.
-4. הסשן מתחדש אוטומטית לפי לוח הזמנים, ובכל מקרה אפשר להפעיל אותו ידנית.
+4. אפשר גם להפעיל ידנית דרך Actions → **Persistent Kaggle Model Proxy Chat Session** → Run workflow. הסשן מתחדש אוטומטית לפי לוח הזמנים.
 
 ## הגדרה ראשונית
 
@@ -34,7 +34,7 @@ Build and deployment → Source → GitHub Actions.
 
 ### הרשאות אתר
 
-באתר יש להזין GitHub Fine-grained Personal Access Token עם הרשאת Issues: Read and write למאגר.
+באתר יש להזין GitHub Fine-grained Personal Access Token עם הרשאות **Issues: Read and write** וגם **Actions: Read and write** למאגר. הרשאת Actions נדרשת לכפתור **הפעל סשן**, והרשאת Issues נדרשת לניהול השיחות.
 
 ## זיכרון שיחה
 

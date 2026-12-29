@@ -27,13 +27,13 @@ dialog input{width:100%;padding:11px;border:1px solid var(--line);border-radius:
 <body>
 <div id="app">
 <aside id="sidebar"><div class="sidehead"><strong>השיחות שלי</strong><button class="btn primary" id="newChat">+ חדשה</button></div><ul id="conversations"></ul><div id="sidefoot">GitHub Issues · Kaggle Model Proxy</div></aside>
-<main><header><button class="btn" id="menu" aria-label="פתיחת רשימת שיחות">☰</button><div id="title">שיחה חדשה</div><button class="btn" id="closeChat">סגור</button><button class="btn" id="settings">⚙</button></header>
+<main><header><button class="btn" id="menu" aria-label="פתיחת רשימת שיחות">☰</button><div id="title">שיחה חדשה</div><button class="btn primary" id="startSession" type="button">הפעל סשן</button><button class="btn" id="closeChat">סגור</button><button class="btn" id="settings">⚙</button></header>
 <section id="messages"><div id="empty">כתוב הודעה כדי להתחיל שיחה חדשה.</div></section>
 <form id="composer"><textarea id="message" rows="1" placeholder="כתוב הודעה..."></textarea><select id="chatModelSelect" aria-label="בחירת מודל"><option value="">מודל ברירת מחדל</option></select><label id="webSearchLabel"><input id="webSearch" type="checkbox"> חיפוש באינטרנט</label><button class="btn primary" id="send" type="submit">שלח</button></form></main>
 </div>
 <dialog id="login"><h3>הגדרות חיבור</h3>
 <p class="muted">GitHub שומר את השיחות ומפעיל את הבוט דרך GitHub Actions. מודלי ה־AI מסופקים באמצעות Kaggle Model Proxy. אין צורך לפתוח מחברת Kaggle או להזין מפתח Model Proxy באתר.</p>
-<label for="token">GitHub Fine-grained token (Issues: Read and write)</label><input id="token" type="password" autocomplete="off" placeholder="github_pat_...">
+<label for="token">GitHub Fine-grained token (Issues ו-Actions: Read and write)</label><input id="token" type="password" autocomplete="off" placeholder="github_pat_...">
 <p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">יצירת טוקן ב-GitHub</a></p>
 <div id="loginError"></div>
 <p><button class="btn primary" id="saveToken" type="button">שמור והתחבר</button> <button class="btn" id="removeToken" type="button">מחק טוקן GitHub</button> <button class="btn" id="cancelLogin" type="button">ביטול</button></p></dialog>
@@ -100,14 +100,19 @@ async function loadConversation(){
 }
 async function openConversation(number){current=number;lastSignature="";try{await loadConversation();await refreshList();schedulePoll();}catch(e){showError(e);}}
 function schedulePoll(){clearTimeout(poll);poll=setTimeout(async()=>{if(!document.hidden&&current&&!busy){try{await loadConversation();}catch(e){}}schedulePoll();},waiting?3500:15000);}
+async function startSession(){
+ if(busy)return;const button=$("#startSession");button.disabled=true;button.textContent="מפעיל...";
+ try{await api("/actions/workflows/ai-reply.yml/dispatches",{method:"POST",body:JSON.stringify({ref:"main"})});button.textContent="הסשן הופעל";setTimeout(()=>{button.textContent="הפעל סשן";button.disabled=false;},4000);}
+ catch(error){showError(new Error("לא ניתן להפעיל את הסשן. ודא שלטוקן יש הרשאת Actions: Read and write. "+error.message));button.textContent="הפעל סשן";button.disabled=false;}
+}
 async function sendMessage(event){
  if(event)event.preventDefault();const text=$("#message").value.trim();if(!text||busy)return;busy=true;$("#send").disabled=true;
  try{const options="<!-- chat-options"+(selectedModel?" model="+selectedModel:"")+" web_search="+($("#webSearch").checked?"1":"0")+" -->\n";if(!current){const title=text.replace(/\s+/g," ").slice(0,70)+(text.length>70?"…":"");const issue=await api("/issues",{method:"POST",body:JSON.stringify({title:title,body:options+text,labels:[config.label]})});current=issue.number;}else await api("/issues/"+current+"/comments",{method:"POST",body:JSON.stringify({body:options+text})});$("#message").value="";resizeInput();lastSignature="";waiting=true;await loadConversation();await refreshList();schedulePoll();}
  catch(e){showError(e);}finally{busy=false;$("#send").disabled=false;$("#message").focus();}
 }
 function resizeInput(){const input=$("#message");input.style.height="auto";input.style.height=Math.min(input.scrollHeight,180)+"px";}
-async function start(){await loadConfig();if(!config.repo){showLogin("לא הצלחתי לזהות את המאגר מהכתובת.");return;}if(!token){showLogin("יש להזין טוקן GitHub עם הרשאת Issues: Read and write.");return;}try{await api("/issues?per_page=1");await refreshList();setEmpty();schedulePoll();}catch(e){showLogin("החיבור נכשל: "+e.message);}}
-$("#composer").addEventListener("submit",sendMessage);$("#message").addEventListener("input",resizeInput);
+async function start(){await loadConfig();if(!config.repo){showLogin("לא הצלחתי לזהות את המאגר מהכתובת.");return;}if(!token){showLogin("יש להזין טוקן GitHub עם הרשאות Issues ו-Actions: Read and write.");return;}try{await api("/issues?per_page=1");await refreshList();setEmpty();schedulePoll();}catch(e){showLogin("החיבור נכשל: "+e.message);}}
+$("#composer").addEventListener("submit",sendMessage);$("#startSession").addEventListener("click",startSession);$("#message").addEventListener("input",resizeInput);
 $("#message").addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();sendMessage(event);}});
 $("#newChat").onclick=()=>{setEmpty();refreshList().catch(showError);$("#sidebar").classList.remove("open");$("#message").focus();};
 $("#menu").onclick=()=>$("#sidebar").classList.toggle("open");$("#settings").onclick=()=>showLogin();
