@@ -35,7 +35,7 @@ def strip_options(text: str) -> tuple[str, dict]:
 def build_messages(issue: dict, comments: list[dict]) -> tuple[list[dict[str, str]], dict]:
     title = (issue.get("title") or "").strip()
     body, options = strip_options((issue.get("body") or title).strip())
-    first = f"{title}\n\n{body}" if title and body and not body.startswith(title) else (body or title)
+    first = body or title
     messages: list[dict[str, str]] = [{"role": "user", "content": first}]
     latest_options = options
     for comment in comments:
