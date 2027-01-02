@@ -99,7 +99,23 @@ async function loadConversation(){
  if(signature!==lastSignature){lastSignature=signature;const box=$("#messages");box.innerHTML="";messages.forEach(message=>{const bubble=document.createElement("div");bubble.className="bubble "+message.role+(message.error?" error":"");bubble.innerHTML=markdown(message.text);if(message.meta){const meta=document.createElement("small");meta.className="meta";meta.textContent=message.meta.replace(/^model=/,"");bubble.appendChild(meta);}box.appendChild(bubble);});if(waiting){const pending=document.createElement("div");pending.className="meta";pending.textContent="GitHub Actions מפעיל את המודל...";box.appendChild(pending);}box.scrollTop=box.scrollHeight;}
 }
 async function openConversation(number){current=number;lastSignature="";try{await loadConversation();await refreshList();schedulePoll();}catch(e){showError(e);}}
-function schedulePoll(){clearTimeout(poll);poll=setTimeout(async()=>{if(!document.hidden&&current&&!busy){try{await loadConversation();}catch(e){}}schedulePoll();},waiting?3500:15000);}
+async function syncFromGitHub(){
+ if(busy)return;
+ try{
+  // Keep the conversation list live, including issues changed in other tabs/users.
+  await refreshList();
+  // Refresh the open issue's comments independently of whether we are waiting for an AI reply.
+  if(current)await loadConversation();
+ }catch(error){
+  // A transient API/network failure must not stop the polling loop.
+  console.warn("Background GitHub sync failed:",error.message);
+ }
+}
+function schedulePoll(){
+ clearTimeout(poll);
+ const delay=document.hidden?30000:(waiting?4000:12000);
+ poll=setTimeout(async()=>{await syncFromGitHub();schedulePoll();},delay);
+}
 async function startSession(){
  if(busy)return;const button=$("#startSession");button.disabled=true;button.textContent="מפעיל...";
  try{await api("/actions/workflows/ai-reply.yml/dispatches",{method:"POST",body:JSON.stringify({ref:"main"})});button.textContent="הסשן הופעל";setTimeout(()=>{button.textContent="הפעל סשן";button.disabled=false;},4000);}
